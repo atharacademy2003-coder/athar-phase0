@@ -46,4 +46,17 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
     sql: `insert into settings (key, value) values ('rules', '{"recordWindowHours":6,"closeAfterDays":1,"currency":"EGP"}'::jsonb)
           on conflict (key) do nothing`,
   },
+  {
+    id: "023_cleanup_demo",
+    sql: `delete from session_reports where session_id in (select id from sessions where is_demo = true)`,
+  },
+  { id: "024_cleanup_demo_sessions", sql: `delete from sessions where is_demo = true` },
+  { id: "025_cleanup_demo_payments", sql: `delete from package_payments where is_demo = true` },
+  { id: "026_cleanup_demo_counters", sql: `delete from package_counters where package_id in (select id from packages where is_demo = true)` },
+  { id: "027_cleanup_demo_packages", sql: `delete from packages where is_demo = true` },
+  { id: "028_cleanup_demo_students", sql: `delete from students where is_demo = true` },
+  { id: "029_cleanup_demo_parents", sql: `delete from parents where is_demo = true` },
+  { id: "030_cleanup_demo_teachers", sql: `delete from teachers where is_demo = true` },
+  { id: "031_cleanup_demo_trials", sql: `delete from trial_sessions where is_demo = true` },
+  { id: "032_cleanup_demo_notifications", sql: `delete from notifications where is_demo = true` },
 ];

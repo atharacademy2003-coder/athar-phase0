@@ -19,7 +19,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const academyName = (rows[0]?.value as { name?: string } | undefined)?.name ?? "أكاديمية أثر";
 
   const perms = await permissionsFor(user);
-  const items: NavItem[] = PAGES.filter((p) => BUILT.includes(p.key) && can(perms, p.key, "view")).map((p) => ({
+  const items: NavItem[] = PAGES.filter((p) => BUILT.includes(p.key) && can(perms, p.key, "view"))
+    .filter((p) => p.key !== "mysessions" || user.role === "teacher")
+    .map((p) => ({
     key: p.key,
     label: p.label,
     href: p.href,
