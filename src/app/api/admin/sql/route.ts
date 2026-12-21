@@ -2,7 +2,6 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { pool } from "@/db";
 import { MIGRATIONS } from "@/db/migrations";
-import { seedDemo, wipeDemo } from "@/lib/demo-data";
 
 export const dynamic = "force-dynamic";
 
@@ -37,15 +36,6 @@ export async function POST(req: Request) {
  }
  }
  return NextResponse.json({ applied: applied.length, failed, ids: applied });
- }
-
- if (body.mode === "seed_demo") {
- const res = await seedDemo("verification");
- return NextResponse.json({ seeded: res });
- }
- if (body.mode === "wipe_demo") {
- await wipeDemo(null, "verification");
- return NextResponse.json({ wiped: true });
  }
 
  if (body.mode === "select") {

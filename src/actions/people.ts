@@ -279,32 +279,66 @@ export async function updateTeacherAction(formData: FormData): Promise<void> {
 
 /** إنشاء حساب دخول للمعلم — الباسورد بيتعرض مرة واحدة للمدير */
 export async function createTeacherLoginAction(formData: FormData): Promise<void> {
- const user = await manager();
- const teacherId = Number(formData.get("teacherId"));
- const email = String(formData.get("email") ?? "").trim().toLowerCase();
- if (!email.includes("@")) redirect(`/teachers/${teacherId}?err=` + encodeURIComponent("اكتب إيميل صحيح"));
+  const user = await manager();
+  const teacherId = Number(formData.get("teacherId"));
+  const typed = String(formData.get("email") ?? "").trim().toLowerCase();
+  const teacher = (await db.select().from(teachers).where(eq(teachers.id, teacherId)).limit(1))[0];
+  if (!teacher) redirect("/teachers");
 
- const existing = await db.select().from(users).where(eq(users.email, email)).limit(1);
- if (existing[0]) redirect(`/teachers/${teacherId}?err=` + encodeURIComponent("الإيميل ده مستخدم بالفعل"));
+  const email = typed || `teacher${teacherId}@athar.example`;
+  if (typed && !typed.includes("@")) redirect(`/teachers/${teacherId}?err=` + encodeURIComponent("الإيميل مش صحيح"));
 
- const password = generatePassword(10);
- const ins = await db
- .insert(users)
- .values({ role: "teacher", name: String(formData.get("name") ?? "معلم"), email, passwordHash: hashPassword(password), status: "active" })
- .returning({ id: users.id });
+  const existing = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  if (existing[0]) redirect(`/teachers/${teacherId}?err=` + encodeURIComponent("الإيميل ده مستخدم بالفعل"));
 
- await db.update(teachers).set({ userId: ins[0].id }).where(eq(teachers.id, teacherId));
+  const password = generatePassword(10);
+  const ins = await db
+    .insert(users)
+    .values({ role: "teacher", name: teacher.name, email, passwordHash: hashPassword(password), status: "active" })
+    .returning({ id: users.id });
 
- await logAudit({
- actorUserId: user.id,
- actorName: user.name,
- action: "user.create",
- entity: "users",
- entityId: ins[0].id,
- after: { role: "teacher", email, teacherId },
- reason: "إنشاء حساب دخول معلم",
- });
+  await db.update(teachers).set({ userId: ins[0].id }).where(eq(teachers.id, teacherId));
 
- revalidatePath(`/teachers/${teacherId}`);
- redirect(`/teachers/${teacherId}?login=${encodeURIComponent(email)}&pw=${encodeURIComponent(password)}`);
+  await logAudit({
+    actorUserId: user.id,
+    actorName: user.name,
+    action: "user.create",
+    entity: "users",
+    entityId: ins[0].id,
+    after: { role: "teacher", email, teacherId, generated: !typed },
+    reason: "إنشاء حساب دخول معلم",
+  });
+
+  revalidatePath(`/teachers/${teacherId}`);
+  redirect(`/teachers/${teacherId}?login=${encodeURIComponent(email)}&pw=${encodeURIComponent(password)}`);
+}
+
+/** تغيير إيميل دخول المعلم — البيانات والحصص بتفضل زي ما هي */
+export async function updateTeacherEmailAction(formData: FormData): Promise<void> {
+  const user = await manager();
+  const teacherId = Number(formData.get("teacherId"));
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!email.includes("@")) redirect(`/teachers/${teacherId}?err=` + encodeURIComponent("اكتب إيميل صحيح"));
+
+  const teacher = (await db.select().from(teachers).where(eq(teachers.id, teacherId)).limit(1))[0];
+  if (!teacher?.userId) redirect(`/teachers/${teacherId}?err=` + encodeURIComponent("المعلم مالوش حساب"));
+
+  const clash = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  if (clash[0] && clash[0].id !== teacher.userId) {
+    redirect(`/teachers/${teacherId}?err=` + encodeURIComponent("الإيميل ده مستخدم بالفعل"));
+  }
+
+  await db.update(users).set({ email }).where(eq(users.id, teacher.userId));
+  await logAudit({
+    actorUserId: user.id,
+    actorName: user.name,
+    action: "user.email.update",
+    entity: "users",
+    entityId: teacher.userId,
+    after: { email },
+    reason: "تغيير إيميل دخول المعلم",
+  });
+
+  revalidatePath(`/teachers/${teacherId}`);
+  redirect(`/teachers/${teacherId}?saved=1`);
 }
