@@ -70,6 +70,8 @@ export const BUILT: PageKey[] = [
  "students",
  "teachers",
  "sheet",
+ "accounts",
+ "reports",
  "finance",
  "accountsgrid",
  "due",
