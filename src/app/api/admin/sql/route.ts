@@ -38,6 +38,14 @@ export async function POST(req: Request) {
  return NextResponse.json({ applied: applied.length, failed, ids: applied });
  }
 
+ if (body.mode === "exec") {
+ const sql = String(body.sql ?? "").trim();
+ if (!/^(delete|update)\b/i.test(sql)) return NextResponse.json({ error: "exec_denied" }, { status: 400 });
+ if (/\b(drop|alter|create|grant|truncate)\b/i.test(sql)) return NextResponse.json({ error: "exec_denied" }, { status: 400 });
+ const res = await pool.query(sql);
+ return NextResponse.json({ rowCount: res.rowCount });
+ }
+
  if (body.mode === "select") {
  const sql = String(body.sql ?? "").trim();
  if (!/^(select|with)\b/i.test(sql)) return NextResponse.json({ error: "select_only" }, { status: 400 });
