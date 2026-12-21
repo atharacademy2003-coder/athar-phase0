@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import {
  packageCounters,
@@ -58,9 +58,15 @@ export default async function StudentPage({
  const payments = await db.select().from(packagePayments).where(eq(packagePayments.studentId, studentId)).orderBy(desc(packagePayments.paidAt));
 
  const counted = await db
- .select({ id: sessions.id })
+ .select({ id: sessions.id, date: sessions.date })
  .from(sessions)
- .where(and(eq(sessions.studentId, studentId)))
+ .where(
+ and(
+ eq(sessions.studentId, studentId),
+ isNotNull(sessions.countedAt),
+ inArray(sessions.status, ["done", "absent"]),
+ ),
+ )
  .orderBy(asc(sessions.date));
  const countedRows = counted.length;
 
@@ -87,9 +93,7 @@ export default async function StudentPage({
  .from(studentSchedules)
  .where(and(eq(studentSchedules.studentId, studentId), isNull(studentSchedules.endDate)));
 
- const lastSession = (
- await db.select({ date: sessions.date }).from(sessions).where(eq(sessions.studentId, studentId)).orderBy(desc(sessions.date)).limit(1)
- )[0];
+ const lastSession = countedRows > 0 ? counted[countedRows - 1] : undefined;
 
  const daysLate = current && current.paid !== "paid" && row.s.paymentMode === "postpaid" && current.stage === "ended" ? 3 : 0;
 
