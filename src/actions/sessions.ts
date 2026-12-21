@@ -232,7 +232,7 @@ export async function shareReportAction(formData: FormData): Promise<void> {
   revalidatePath(`/sessions/${sessionId}`);
   revalidatePath("/my-sessions");
   revalidatePath("/dashboard");
-  revalidatePath("/finance2");
+  revalidatePath("/finance");
 
   if (info.waUrl) redirect(info.waUrl);
   redirect(`/sessions/${sessionId}?shared=1&err=${encodeURIComponent("مفيش رقم واتساب لولي الأمر — انسخ التقرير وابعته")}`);
@@ -367,6 +367,6 @@ export async function undoShareAction(formData: FormData): Promise<void> {
     reason: "إلغاء احتساب حصة (مدير)",
   });
   revalidatePath(`/sessions/${sessionId}`);
-  revalidatePath("/finance2");
+  revalidatePath("/finance");
   redirect(`/sessions/${sessionId}?undone=1`);
 }

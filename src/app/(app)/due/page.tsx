@@ -14,14 +14,15 @@ function daysBetween(a: string, b: string): number {
   return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
 }
 
-export default async function DuePage({ searchParams }: { searchParams: Promise<{ paid?: string; err?: string }> }) {
+export default async function DuePage({ searchParams }: { searchParams: Promise<{ paid?: string; err?: string; q?: string }> }) {
   const sp = await searchParams;
   const user = await getSessionUser();
   if (!user) return null;
   await requirePage(user, "due");
   const today = todayEgypt();
 
-  const all = (await financeSnapshot()).filter((s) => s.status === "active" && s.dueNow);
+  const q = (sp.q ?? "").trim();
+  const all = (await financeSnapshot()).filter((s) => s.status === "active" && s.dueNow && (!q || s.name.includes(q)));
   const withMeta = all.map((s) => {
     const ended = s.packages.filter((p) => p.stage === "ended" && p.paid !== "paid");
     const oldest = ended[0];
@@ -40,6 +41,13 @@ export default async function DuePage({ searchParams }: { searchParams: Promise<
 
       {sp.paid ? <div className="rounded-2xl border border-ok/30 bg-ok-soft p-3 text-sm font-bold text-ok">✅ الدفعة اتسجلت</div> : null}
       {sp.err ? <div className="rounded-2xl border border-danger/30 bg-danger-soft p-3 text-sm font-bold text-danger">{decodeURIComponent(sp.err)}</div> : null}
+
+      <Card>
+        <form method="get" className="flex gap-2">
+          <input name="q" defaultValue={q} placeholder="ابحث باسم الطالب" className="field flex-1" />
+          <button className="btn btn-primary">ابحث</button>
+        </form>
+      </Card>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <StatCard label="طلاب عليهم دفع" value={withMeta.length} icon="👤" tone={withMeta.length ? "danger" : "ok"} />

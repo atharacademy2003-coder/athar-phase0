@@ -23,7 +23,7 @@ export async function addPaymentAction(formData: FormData): Promise<void> {
   const paidAt = String(formData.get("paidAt") ?? todayEgypt());
   const note = String(formData.get("note") ?? "").trim();
   const reference = String(formData.get("reference") ?? "").trim();
-  const back = String(formData.get("back") ?? "/finance2");
+  const back = String(formData.get("back") ?? "/finance");
 
   if (!packageId || amount === 0) redirect(`${back}?err=` + encodeURIComponent("اختار الباقة واكتب المبلغ"));
 
@@ -67,7 +67,7 @@ export async function addPaymentAction(formData: FormData): Promise<void> {
   });
 
   revalidatePath("/finance");
-  revalidatePath("/finance2");
+  revalidatePath("/finance");
   revalidatePath("/accounts-grid");
   revalidatePath("/due");
   revalidatePath(`/students/${pkg.studentId}`);
@@ -77,7 +77,7 @@ export async function addPaymentAction(formData: FormData): Promise<void> {
 export async function reversePaymentAction(formData: FormData): Promise<void> {
   const user = await manager();
   const paymentId = Number(formData.get("paymentId"));
-  const back = String(formData.get("back") ?? "/finance2");
+  const back = String(formData.get("back") ?? "/finance");
   const reason = String(formData.get("reason") ?? "").trim() || "قيد عكسي";
 
   const pay = (await db.select().from(packagePayments).where(eq(packagePayments.id, paymentId)).limit(1))[0];
@@ -123,7 +123,7 @@ export async function reversePaymentAction(formData: FormData): Promise<void> {
   });
 
   revalidatePath("/finance");
-  revalidatePath("/finance2");
+  revalidatePath("/finance");
   revalidatePath(`/students/${pay.studentId}`);
   redirect(`${back}?reversed=1`);
 }

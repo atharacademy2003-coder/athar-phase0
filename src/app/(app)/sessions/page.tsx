@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function SessionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; date?: string; teacher?: string; status?: string; created?: string; noSchedule?: string }>;
+  searchParams: Promise<{ month?: string; date?: string; teacher?: string; status?: string; created?: string; noSchedule?: string; q?: string }>;
 }) {
   const sp = await searchParams;
   const user = await getSessionUser();
@@ -33,6 +33,7 @@ export default async function SessionsPage({
   ];
   if (sp.teacher) where.push(eq(sessions.teacherId, Number(sp.teacher)));
   if (sp.status) where.push(eq(sessions.status, sp.status));
+  if (sp.q) where.push(sql`exists (select 1 from students st where st.id = ${sessions.studentId} and st.name like ${`%${sp.q}%`})`);
 
   const rows = await db
     .select({
@@ -95,7 +96,11 @@ export default async function SessionsPage({
       </div>
 
       <Card title="فلتر" hint="اختار الشهر أو يوم معين، أو معلم، أو حالة.">
-        <form method="get" className="grid gap-3 sm:grid-cols-4">
+        <form method="get" className="grid gap-3 sm:grid-cols-5">
+          <label className="text-xs font-bold text-ink-2">
+            اسم الطالب
+            <input name="q" defaultValue={sp.q ?? ""} placeholder="ابحث بالاسم" className="field mt-1" />
+          </label>
           <label className="text-xs font-bold text-ink-2">
             الشهر
             <input type="month" name="month" defaultValue={month} className="field mt-1" />
@@ -122,7 +127,7 @@ export default async function SessionsPage({
               ))}
             </select>
           </label>
-          <div className="sm:col-span-4">
+          <div className="sm:col-span-5">
             <button className="btn btn-primary" type="submit">اعرض</button>
           </div>
         </form>

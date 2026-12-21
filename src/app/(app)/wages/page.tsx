@@ -11,7 +11,7 @@ import { payFor } from "@/lib/academics";
 
 export const dynamic = "force-dynamic";
 
-export default async function WagesPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+export default async function WagesPage({ searchParams }: { searchParams: Promise<{ month?: string; q?: string }> }) {
   const sp = await searchParams;
   const user = await getSessionUser();
   if (!user) return null;
@@ -22,7 +22,14 @@ export default async function WagesPage({ searchParams }: { searchParams: Promis
   const start = `${month}-01`;
   const end = `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
 
-  const teacherRows = await db.select({ id: teachers.id, name: teachers.name }).from(teachers).orderBy(teachers.name);
+  const q = (sp.q ?? "").trim();
+  const teacherRows = q
+    ? await db
+        .select({ id: teachers.id, name: teachers.name })
+        .from(teachers)
+        .where(sql`exists (select 1 from students st where st.teacher_id = ${teachers.id} and st.name like ${`%${q}%`})`)
+        .orderBy(teachers.name)
+    : await db.select({ id: teachers.id, name: teachers.name }).from(teachers).orderBy(teachers.name);
 
   const sessionRows = await db
     .select({
@@ -76,6 +83,7 @@ export default async function WagesPage({ searchParams }: { searchParams: Promis
 
       <Card title="الشهر">
         <form method="get" className="flex flex-wrap items-end gap-2">
+          <input name="q" defaultValue={q} placeholder="ابحث باسم الطالب" className="field !max-w-72" />
           <input type="month" name="month" defaultValue={month} className="field !max-w-52" />
           <button className="btn btn-primary">اعرض</button>
         </form>

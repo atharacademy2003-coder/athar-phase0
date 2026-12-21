@@ -14,7 +14,6 @@ export type PageKey =
   | "parents"
   | "packages"
   | "finance"
-  | "finance2"
   | "accountsgrid"
   | "wages"
   | "sheet"
@@ -46,8 +45,7 @@ export const PAGES: PageDef[] = [
   { key: "teachers", label: "المعلمون", href: "/teachers", icon: "🧑‍🏫", defaultForSupervisor: true, group: "الأشخاص" },
   { key: "parents", label: "أولياء الأمور", href: "/parents", icon: "👨‍👩‍👦", defaultForSupervisor: false, group: "الأشخاص" },
   { key: "packages", label: "الباقات", href: "/packages", icon: "📦", defaultForSupervisor: true, group: "الفلوس" },
-  { key: "finance", label: "مالية الطلاب ١", href: "/finance", icon: "💰", defaultForSupervisor: false, group: "الفلوس" },
-  { key: "finance2", label: "مالية الطلاب ٢", href: "/finance2", icon: "🧮", defaultForSupervisor: false, group: "الفلوس", primary: true },
+  { key: "finance", label: "مالية الطلاب", href: "/finance", icon: "💰", defaultForSupervisor: false, group: "الفلوس", primary: true },
   { key: "accountsgrid", label: "حسابات الطلاب", href: "/accounts-grid", icon: "🗂️", defaultForSupervisor: false, group: "الفلوس" },
   { key: "wages", label: "أجور المعلمين", href: "/wages", icon: "🧾", defaultForSupervisor: false, group: "الفلوس" },
   { key: "sheet", label: "الشيت (نسخة للقراءة)", href: "/sheet", icon: "📄", defaultForSupervisor: false, group: "الإدارة" },
@@ -72,7 +70,6 @@ export const BUILT: PageKey[] = [
   "students",
   "teachers",
   "finance",
-  "finance2",
   "accountsgrid",
   "due",
   "wages",
