@@ -9,6 +9,7 @@ export type PageKey =
  | "sessions"
  | "reports"
  | "due"
+ | "exceptions"
  | "students"
  | "teachers"
  | "parents"
