@@ -119,6 +119,9 @@ export const students = pgTable("students", {
   timezone: text("timezone").notNull().default("Africa/Cairo"),
   /** شغّال | موقوف | معطّل */
   status: text("status").notNull().default("active"),
+  /** مقدم | مؤخر — الوضع الثابت للطالب */
+  paymentMode: text("payment_mode").notNull().default("prepaid"),
+  notes: text("notes"),
   isDemo: boolean("is_demo").notNull().default(false),
   /** أرقام آخر شهر من شيت المعلم — نحفظها زي ما هي للمراجعة */
   lastSheetStats: jsonb("last_sheet_stats"),
@@ -148,8 +151,10 @@ export const packages = pgTable("packages", {
   price: numeric("price", { precision: 12, scale: 2 }).notNull().default("0"),
   /** open | closed */
   status: text("status").notNull().default("open"),
-  /** prepaid (مقدم) | postpaid (مؤخر) | late (متأخر) */
+  /** prepaid (مقدم) | postpaid (مؤخر) | late (متأخر) — مجمّدة وقت الدفع */
   paymentStatus: text("payment_status").notNull().default("postpaid"),
+  /** تاريخ استحقاق الباقة (نص YYYY-MM-DD) — بيتحسب من آخر حصة */
+  dueAt: text("due_at"),
   isDemo: boolean("is_demo").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -171,6 +176,9 @@ export const packagePayments = pgTable("package_payments", {
   method: text("method").notNull().default("cash"),
   paidAt: text("paid_at").notNull(),
   note: text("note"),
+  /** القيد العكسي: بيشاور على الدفعة الأصلية */
+  reversesPaymentId: integer("reverses_payment_id"),
+  isReversal: boolean("is_reversal").notNull().default(false),
   createdByUserId: integer("created_by_user_id"),
   isDemo: boolean("is_demo").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -207,6 +215,10 @@ export const sessions = pgTable("sessions", {
   status: text("status").notNull().default("scheduled"),
   /** platform | import | demo */
   source: text("source").notNull().default("platform"),
+  /** الحصة الأصلية لو دي حصة منقولة (نقل) */
+  movedFromId: integer("moved_from_id"),
+  /** ملاحظة الإدارة على الحصة */
+  note: text("note"),
   countedAt: timestamp("counted_at", { withTimezone: true }), // اللحظة اللي اتحسبت فيها بعد المشاركة
   isDemo: boolean("is_demo").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -219,6 +231,13 @@ export const sessionReports = pgTable("session_reports", {
   attendance: text("attendance").notNull(),
   actualMinutes: integer("actual_minutes"),
   notes: text("notes"),
+  /** hifz | foundation — نوع التقرير */
+  reportType: text("report_type").default("hifz"),
+  /** حقول التقرير النصية: تسميع، مراجعة، ما تم حفظه، التجويد… */
+  fields: jsonb("fields"),
+  /** لحظة الضغط على «شارك على واتساب» — بيها الحصة بتتحسب */
+  sharedAt: timestamp("shared_at", { withTimezone: true }),
+  sharedByUserId: integer("shared_by_user_id"),
   createdByUserId: integer("created_by_user_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -320,4 +339,28 @@ export const importBatches = pgTable("import_batches", {
   actorName: text("actor_name"),
   committedAt: timestamp("committed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/* ============ إضافات المنصة الكاملة ============ */
+
+/** هدايا وخصومات المعلم — مبالغ مالية بتتضاف أو تتخصم من أجر الشهر */
+export const teacherAdjustments = pgTable("teacher_adjustments", {
+  id: serial("id").primaryKey(),
+  teacherId: integer("teacher_id").notNull(),
+  month: text("month").notNull(),
+  /** gift (هدية) | deduction (خصم) */
+  kind: text("kind").notNull().default("gift"),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull().default("0"),
+  reason: text("reason"),
+  createdByUserId: integer("created_by_user_id"),
+  actorName: text("actor_name"),
+  isDemo: boolean("is_demo").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** إصدار المخطط — بيتسجل عشان نعرف الترحيلات اللي اتطبقت */
+export const schemaMeta = pgTable("schema_meta", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

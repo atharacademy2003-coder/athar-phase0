@@ -1,104 +1,76 @@
-import { asc, eq, sql } from "drizzle-orm";
+import Link from "next/link";
+import { asc, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { sessions, students, teacherMonthlyRates, teachers } from "@/db/schema";
+import { teachers } from "@/db/schema";
 import { getSessionUser } from "@/lib/auth";
-import { currentMonthEgypt, monthLabel } from "@/lib/format";
-import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
+import { requirePage } from "@/lib/perm";
+import { currentMonthEgypt } from "@/lib/format";
+import { currentRates } from "@/lib/queries";
+import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
+import { createTeacherAction } from "@/actions/people";
 
 export const dynamic = "force-dynamic";
 
-export default async function TeachersPage() {
+export default async function TeachersPage({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
+  const sp = await searchParams;
   const user = await getSessionUser();
+  if (!user) return null;
+  await requirePage(user, "teachers");
   const month = currentMonthEgypt();
 
   const rows = await db
     .select({
       id: teachers.id,
       name: teachers.name,
-      scope: teachers.scope,
       status: teachers.status,
-      isDemo: teachers.isDemo,
-      rate: teacherMonthlyRates.hourlyRate,
-      studentsCount: sql<number>`(select count(*)::int from students s where s.teacher_id = ${teachers.id})`,
-      sessionsCount: sql<number>`(select count(*)::int from sessions ss where ss.teacher_id = ${teachers.id} and ss.status in ('done'))`,
+      userId: teachers.userId,
+      studentsCount: sql<number>`(select count(*)::int from students st where st.teacher_id = ${teachers.id} and st.status = 'active')`,
     })
     .from(teachers)
-    .leftJoin(
-      teacherMonthlyRates,
-      sql`${teacherMonthlyRates.teacherId} = ${teachers.id} and ${teacherMonthlyRates.month} = ${month}`,
-    )
-    .orderBy(asc(teachers.name))
-    .limit(300);
+    .orderBy(asc(teachers.name));
 
-  const demoSessions = await db
-    .select({ id: sessions.id })
-    .from(sessions)
-    .where(eq(sessions.isDemo, true))
-    .limit(1);
+  const rates = await currentRates(month);
+  const active = rows.filter((r) => r.status === "active").length;
 
   return (
-    <div>
-      <PageHeader
-        icon="🧑‍🏫"
-        title="المعلمون"
-        subtitle={`أجر الساعة لشهر ${monthLabel(month)} — بيختلف من معلم لمعلم ومن شهر لشهر`}
-      />
+    <div className="space-y-6">
+      <PageHeader icon="🧑‍🏫" title="المعلمون" subtitle={`${rows.length} معلم — ${active} شغّال`} />
+      {sp.err ? <div className="rounded-2xl border border-danger/30 bg-danger-soft p-3 text-sm font-bold text-danger">{decodeURIComponent(sp.err)}</div> : null}
 
-      {rows.length === 0 ? (
-        <EmptyState title="مفيش معلمين" hint="استورد ملف المعلمين أو أدخل نسخة تجريبية من الإعدادات." icon="🧑‍🏫" />
-      ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>المعلم</th>
-                  <th>أجر الساعة</th>
-                  <th>عدد الطلاب</th>
-                  <th>حصص تمت</th>
-                  <th>نطاق التدريس</th>
-                  <th>الحالة</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((t) => (
-                  <tr key={t.id}>
-                    <td className="font-bold">
-                      {t.name}
-                      {t.isDemo ? <span className="badge ms-2 bg-gold-soft text-[#8a6d14]">تجريبي</span> : null}
-                    </td>
-                    <td className="num font-bold text-brand">
-                      {t.rate ? Number(t.rate).toFixed(0) : <Badge tone="warn">مش متحدد</Badge>}
-                    </td>
-                    <td className="num">{t.studentsCount}</td>
-                    <td className="num">{t.sessionsCount}</td>
-                    <td className="text-sm">
-                      {t.scope === "boys" ? "بنين" : t.scope === "girls" ? "بنات" : "الكل"}
-                    </td>
-                    <td>
-                      {t.status === "active" ? (
-                        <Badge tone="ok">شغّال</Badge>
-                      ) : (
-                        <Badge tone="warn">موقوف</Badge>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard label="معلمون شغّالين" value={active} icon="✅" tone="ok" />
+        <StatCard label="طلاب مرتبطين" value={rows.reduce((a, r) => a + r.studentsCount, 0)} icon="🧑‍🎓" />
+        <StatCard label="معلمين بحساب دخول" value={rows.filter((r) => r.userId).length} icon="🔐" />
+      </div>
+
+      <Card title="القايمة">
+        {rows.length === 0 ? <EmptyState title="مفيش معلمين" hint="ضيف معلم من الفورم تحت." icon="🧑‍🏫" /> : (
+          <div className="space-y-2">
+            {rows.map((t) => (
+              <Link key={t.id} href={`/teachers/${t.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 hover:bg-paper-2">
+                <div>
+                  <p className="font-bold text-brand">{t.name}</p>
+                  <p className="text-xs text-ink-3">{t.studentsCount} طالب · أجر الساعة {rates.get(t.id) ?? "—"} ج.م</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {t.userId ? <Badge tone="ok">له حساب</Badge> : <Badge tone="neutral">بدون حساب</Badge>}
+                  {t.status !== "active" ? <Badge tone="warn">موقوف</Badge> : null}
+                </div>
+              </Link>
+            ))}
           </div>
-          <p className="mt-4 text-xs text-ink-3">
-            حسابات دخول المعلمين بتتعمل بدعوات في المرحلة 1 — دلوقتي بياناتهم وأجورهم مسجلة هنا بس.
-            {user?.role === "manager" ? "" : ""}
-          </p>
-        </Card>
-      )}
+        )}
+      </Card>
 
-      {demoSessions.length > 0 ? (
-        <p className="mt-4 text-xs text-ink-3">
-          في داتا تجريبية موجودة — تقدر تشيلها من صفحة الإعدادات في أي وقت.
-        </p>
-      ) : null}
+      <Card title="إضافة معلم">
+        <form action={createTeacherAction} className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-bold text-ink-2">الاسم<input name="name" required className="field mt-1" /></label>
+          <label className="text-sm font-bold text-ink-2">أجر الساعة<input name="rate" type="number" step="0.01" defaultValue={70} className="field mt-1" /></label>
+          <label className="text-sm font-bold text-ink-2">الشهر<input name="month" type="month" defaultValue={month} className="field mt-1" /></label>
+          <label className="text-sm font-bold text-ink-2">لينك زووم<input name="zoomUrl" className="field mt-1" placeholder="https://zoom.us/j/..." /></label>
+          <div className="sm:col-span-2"><button className="btn btn-primary w-full">➕ ضيف المعلم</button></div>
+        </form>
+      </Card>
     </div>
   );
 }
