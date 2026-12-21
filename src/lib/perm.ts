@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { rolePermissions } from "@/db/schema";
@@ -42,5 +43,5 @@ export function can(perms: Record<string, Perm>, key: PageKey, action: "view" | 
 export async function requirePage(user: SessionUser, key: PageKey): Promise<void> {
  if (user.role === "manager") return;
  const perms = await permissionsFor(user);
- if (!can(perms, key, "view")) throw new Error("FORBIDDEN");
+ if (!can(perms, key, "view")) redirect("/no-access");
 }
