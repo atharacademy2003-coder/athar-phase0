@@ -147,7 +147,7 @@ export async function financeSnapshot(opts?: { month?: string }): Promise<Studen
       .sort((a, b) => a.month.localeCompare(b.month))
       .map((p) => {
         const a = alloc.get(p.id) ?? { capacity: 0, consumed: 0, remaining: 0, stage: "none" as Stage };
-        return { ...p, ...a, paid: paidState(p.price, p.netPaid), lastDate: lastByKey.get(`${s.studentId}|${p.month}`) ?? null };
+        return { ...p, ...a, paid: paidState(p.price, p.netPaid), lastDate: lastByKey.get(`${s.id}|${p.month}`) ?? null };
       });
 
     const totalPrice = list.reduce((acc, p) => acc + p.price, 0);
