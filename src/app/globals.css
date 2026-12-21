@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+@theme {
+  /* ورق كريمي دافي */
+  --color-paper: #fbf7f0;
+  --color-paper-2: #f4ede2;
+  --color-paper-3: #efe6d6;
+  /* أخضر مصحف غامق */
+  --color-brand: #0e3b2e;
+  --color-brand-2: #12503e;
+  --color-brand-3: #1b6b53;
+  --color-brand-soft: #e3ede7;
+  /* ذهب مطفي */
+  --color-gold: #c9a227;
+  --color-gold-soft: #f0e3bb;
+  /* نصوص */
+  --color-ink: #1b2420;
+  --color-ink-2: #4a5a53;
+  --color-ink-3: #7d8c85;
+  /* حالة */
+  --color-ok: #1f7a4c;
+  --color-ok-soft: #e2f1e9;
+  --color-danger: #b3402f;
+  --color-danger-soft: #f7e3df;
+  --color-warn: #a9771b;
+  --color-warn-soft: #f9efd8;
+  /* حدود */
+  --color-line: #e3d9c8;
+
+  --font-display: "Reem Kufi", "Tajawal", "Cairo", system-ui, sans-serif;
+  --font-body: "Tajawal", "Cairo", "Segoe UI", system-ui, sans-serif;
+
+  --radius-card: 18px;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  /* الأرقام لاتينية دايمًا عشان تكون أوضح للقراءة */
+  font-variant-numeric: lining-nums;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0;
+}
+
+/* الأرقام ما تتقلبش لعربي */
+.num {
+  font-variant-numeric: lining-nums;
+  unicode-bidi: plaintext;
+  direction: ltr;
+  display: inline-block;
+}
+
+/* بطاقة أساسية */
+.card {
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: 0 1px 2px rgba(14, 59, 46, 0.04), 0 8px 24px -18px rgba(14, 59, 46, 0.25);
+}
+
+/* أزرار كبيرة وسهلة اللمس */
+.btn {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.btn:active {
+  transform: scale(0.985);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--color-brand);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: var(--color-brand-2);
+}
+.btn-gold {
+  background: var(--color-gold);
+  color: #2a2005;
+}
+.btn-gold:hover {
+  background: #b8931f;
+}
+.btn-ghost {
+  background: #fff;
+  color: var(--color-brand);
+  border-color: var(--color-line);
+}
+.btn-ghost:hover {
+  background: var(--color-paper-2);
+}
+.btn-danger {
+  background: var(--color-danger);
+  color: #fff;
+}
+
+.field {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 14px;
+  border: 1px solid var(--color-line);
+  background: #fff;
+  padding: 10px 14px;
+  font-size: 16px;
+  color: var(--color-ink);
+}
+.field:focus {
+  outline: 2px solid var(--color-brand-3);
+  outline-offset: 1px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* جدول بسيط ومقروء */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.table th {
+  text-align: right;
+  font-weight: 700;
+  color: var(--color-ink-2);
+  background: var(--color-paper-2);
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--color-line);
+  white-space: nowrap;
+}
+.table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--color-line);
+  vertical-align: middle;
+}
+.table tr:hover td {
+  background: var(--color-paper);
+}
+
+/* حركة هادية + احترام تقليل الحركة */
+.rise {
+  animation: rise 0.35s ease both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+  * {
+    transition: none !important;
+  }
+}
+
+/* شريط تمرير أنضف */
+::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 999px;
+}
