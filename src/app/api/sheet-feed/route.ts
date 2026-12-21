@@ -52,6 +52,16 @@ export async function GET(req: Request) {
   const start = `${month}-01`;
   const end = `${month}-${String(daysInMonth).padStart(2, "0")}`;
 
+  /* ---------- قائمة المعلمين (الشيت بيعمل منها تبويب لكل معلم) ---------- */
+  if (url.searchParams.get("mode") === "teachers") {
+    const list = await db
+      .select({ id: teachers.id, name: teachers.name })
+      .from(teachers)
+      .where(eq(teachers.status, "active"))
+      .orderBy(asc(teachers.name));
+    return Response.json(list, { headers: { "cache-control": "no-store" } });
+  }
+
   const finance = await financeSnapshot();
 
   /* ---------- ملخص ---------- */
