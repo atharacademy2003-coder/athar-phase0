@@ -75,6 +75,7 @@ export const BUILT: PageKey[] = [
  "finance",
  "accountsgrid",
  "due",
+ "exceptions",
  "wages",
  "import",
  "backup",
