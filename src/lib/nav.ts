@@ -40,6 +40,7 @@ export const PAGES: PageDef[] = [
  { key: "mysessions", label: "حصصي", href: "/my-sessions", icon: "", defaultForSupervisor: false, group: "الأساس" },
  { key: "sessions", label: "الحصص", href: "/sessions", icon: "", defaultForSupervisor: true, group: "الأساس", primary: true },
  { key: "reports", label: "التقارير", href: "/reports", icon: "", defaultForSupervisor: true, group: "الأساس" },
+ { key: "exceptions", label: "الاستثناءات", href: "/exceptions", icon: "", defaultForSupervisor: true, group: "الأساس" },
  { key: "due", label: "مين يدفع دلوقتي", href: "/due", icon: "", defaultForSupervisor: true, group: "الأساس", primary: true },
  { key: "students", label: "الطلاب", href: "/students", icon: "", defaultForSupervisor: true, group: "الأشخاص", primary: true },
  { key: "teachers", label: "المعلمون", href: "/teachers", icon: "", defaultForSupervisor: true, group: "الأشخاص" },
