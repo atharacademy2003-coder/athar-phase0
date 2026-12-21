@@ -1,34 +1,20 @@
 import Link from "next/link";
-import { and, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { packages, sessions, students, teachers } from "@/db/schema";
+import { sessions, students, teachers } from "@/db/schema";
 import { getSessionUser } from "@/lib/auth";
-import { ensureDailyBackup } from "@/lib/backup";
-import { egp, monthLabel, currentMonthEgypt, todayEgypt, dateLabel, timeLabel } from "@/lib/format";
+import { financeSnapshot } from "@/lib/queries";
 import { Badge, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
-import { seedDemoAction } from "@/actions/data";
+import { addDays, dateLabel, monthLabel, currentMonthEgypt, timeLabel, todayEgypt, SESSION_STATUS_LABEL } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ demo?: string }>;
-}) {
-  const sp = await searchParams;
+export default async function DashboardPage() {
   const user = await getSessionUser();
-  const month = currentMonthEgypt();
+  if (!user) return null;
   const today = todayEgypt();
-
-  // الباك أب التلقائي اليومي — بيتأكد مرة واحدة في اليوم
-  const backup = await ensureDailyBackup().catch(() => ({ created: false }));
-
-  const [studentsCount] = await db
-    .select({ total: sql<number>`count(*)::int`, active: sql<number>`count(*) filter (where status = 'active')::int` })
-    .from(students);
-  const [teachersCount] = await db
-    .select({ total: sql<number>`count(*)::int`, active: sql<number>`count(*) filter (where status = 'active')::int` })
-    .from(teachers);
+  const month = currentMonthEgypt();
+  const monthStart = `${month}-01`;
 
   const todaySessions = await db
     .select({
@@ -47,180 +33,132 @@ export default async function DashboardPage({
     .where(eq(sessions.date, today))
     .orderBy(sessions.startTime);
 
-  const [unCounted] = await db
+  const [pending] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(sessions)
-    .where(and(eq(sessions.status, "done"), isNull(sessions.countedAt)));
+    .where(and(lte(sessions.date, today), isNull(sessions.countedAt), inArray(sessions.status, ["scheduled", "done"])));
 
-  const [missed] = await db
+  const [monthCounted] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(sessions)
-    .where(and(eq(sessions.status, "scheduled"), lt(sessions.date, today)));
+    .where(and(gte(sessions.date, monthStart), lte(sessions.date, addDays(today, 31)), sql`${sessions.countedAt} is not null`));
 
-  const monthPackages = await db
-    .select({
-      id: packages.id,
-      month: packages.month,
-      sessionsCount: packages.sessionsCount,
-      price: packages.price,
-      paymentStatus: packages.paymentStatus,
-      status: packages.status,
-      studentName: students.name,
-    })
-    .from(packages)
-    .leftJoin(students, eq(students.id, packages.studentId))
-    .where(eq(packages.month, month));
+  const finance = await financeSnapshot();
+  const activeStudents = finance.filter((s) => s.status === "active");
+  const due = activeStudents.filter((s) => s.dueNow);
+  const dueTop = due.slice(0, 6);
 
-  const latePackages = monthPackages.filter((p) => p.paymentStatus === "late");
-  const monthRevenue = monthPackages.reduce((acc, p) => acc + Number(p.price ?? 0), 0);
+  const [teachersWithWork] = await db
+    .select({ total: sql<number>`count(distinct ${sessions.teacherId})::int` })
+    .from(sessions)
+    .where(and(gte(sessions.date, monthStart), sql`${sessions.countedAt} is not null`));
 
-  const noData = (studentsCount?.total ?? 0) === 0 && (teachersCount?.total ?? 0) === 0;
+  const next = todaySessions.filter((s) => !s.countedAt && s.status !== "cancelled").slice(0, 8);
+  const empty = activeStudents.length === 0 && todaySessions.length === 0;
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         icon="🏠"
-        title={`أهلاً ${user?.name ?? ""}`}
-        subtitle={`لوحة اليوم — ${dateLabel(today)} · باقات ${monthLabel(month)}`}
+        title={`أهلاً ${user.name.split(" ")[0]}`}
+        subtitle={`${dateLabel(today)} · باقات ${monthLabel(month)}`}
         action={
-          <Link href="/import" className="btn btn-primary">
-            📥 استيراد الداتا
+          <Link href="/students" className="btn btn-primary">
+            ➕ طالب جديد
           </Link>
         }
       />
 
-      {sp.demo === "1" ? (
-        <div className="mb-6 rounded-2xl border border-ok/30 bg-ok-soft p-4 text-sm font-bold text-ok">
-          ✅ النسخة التجريبية اتخزنت — كل الأسماء فيها وهمية بلاحقة «نموذجي».
-        </div>
-      ) : null}
-      {sp.demo === "0" ? (
-        <div className="mb-6 rounded-2xl border border-line bg-paper-2 p-4 text-sm font-bold text-ink-2">
-          🧹 النسخة التجريبية اتشالت — الداتا الحقيقية ما اتلمستش.
-        </div>
-      ) : null}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="حصص النهاردة" value={todaySessions.length} icon="📅" tone="gold" hint={`${todaySessions.filter((s) => s.countedAt).length} اتحسبت`} />
+        <StatCard
+          label="مستنية تسجيل أو مشاركة"
+          value={pending?.total ?? 0}
+          icon="⏳"
+          tone={pending && pending.total > 0 ? "warn" : "ok"}
+          hint="الحصة ما بتتحسبش غير بعد المشاركة"
+        />
+        <StatCard label="عليهم دفع دلوقتي" value={due.length} icon="🚨" tone={due.length ? "danger" : "ok"} hint={`من ${activeStudents.length} طالب شغّال`} />
+        <StatCard label="حصص اتحسبت الشهر ده" value={monthCounted?.total ?? 0} icon="✅" tone="ok" hint={`${teachersWithWork?.total ?? 0} معلم`} />
+      </div>
 
-      {noData ? (
-        <Card title="المنصة فاضية لسه" hint="اختار واحدة من الاتنين — الاتنين آمنين ومش بيلمسوا داتا حقيقية.">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl border border-line bg-paper-2 p-4">
-              <p className="font-display text-lg font-bold text-brand">📥 استيراد ملف الشيت</p>
-              <p className="mt-1 text-sm text-ink-2">
-                ارفع ملف المعلمين أو الطلاب (CSV) — هيتعرض لك جدول مراجعة بالتغييرات قبل ما تتكتب، ومفيش حاجة تتكتب من غير تأكيدك.
-              </p>
-              <Link href="/import" className="btn btn-primary mt-4 w-full">
-                افتح الاستيراد
-              </Link>
-            </div>
-            <div className="rounded-2xl border border-line bg-paper-2 p-4">
-              <p className="font-display text-lg font-bold text-brand">🧪 نسخة تجريبية</p>
-              <p className="mt-1 text-sm text-ink-2">
-                بيانات وهمية بالكامل (أسماء بلاحقة «نموذجي») لتجربة الشاشات — وتتشال بضغطة في أي وقت.
-              </p>
-              <form action={seedDemoAction} className="mt-4">
-                <button type="submit" className="btn btn-gold w-full">
-                  أدخل نسخة تجريبية
-                </button>
-              </form>
-            </div>
+      {empty ? (
+        <Card title="ابدأ من هنا">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Link href="/teachers" className="rounded-2xl border border-line bg-paper-2 p-4 hover:bg-paper-3">
+              <p className="font-display text-lg font-bold text-brand">١. المعلمون</p>
+              <p className="mt-1 text-sm text-ink-2">ضيف المعلمين وأجر الساعة ولينك الحصة.</p>
+            </Link>
+            <Link href="/students" className="rounded-2xl border border-line bg-paper-2 p-4 hover:bg-paper-3">
+              <p className="font-display text-lg font-bold text-brand">٢. الطلاب</p>
+              <p className="mt-1 text-sm text-ink-2">ضيف الطالب، باقته، ومواعيده الأسبوعية.</p>
+            </Link>
+            <Link href="/sessions" className="rounded-2xl border border-line bg-paper-2 p-4 hover:bg-paper-3">
+              <p className="font-display text-lg font-bold text-brand">٣. الحصص</p>
+              <p className="mt-1 text-sm text-ink-2">ولّد حصص الشهر من مواعيد الطلاب.</p>
+            </Link>
           </div>
         </Card>
-      ) : (
-        <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="حصص النهاردة" value={todaySessions.length} icon="📚" tone="gold" hint="زي ما هي في المنصة" />
-            <StatCard
-              label="حصص تمت وما اتحسبتش"
-              value={unCounted?.total ?? 0}
-              icon="⏳"
-              tone={unCounted && unCounted.total > 0 ? "warn" : "ok"}
-              hint="لا بخصم ولا أجر قبل المشاركة"
-            />
-            <StatCard
-              label="متأخرين في الدفع"
-              value={latePackages.length}
-              icon="🚨"
-              tone={latePackages.length > 0 ? "danger" : "ok"}
-              hint={`من ${monthPackages.length} باقة`}
-            />
-            <StatCard
-              label="حصص لم تُسجَّل"
-              value={missed?.total ?? 0}
-              icon="🕰️"
-              tone={missed && missed.total > 0 ? "warn" : "ok"}
-              hint="أيام فاتت وما اتسجلوش"
-            />
-          </div>
+      ) : null}
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="الطلاب" value={studentsCount?.total ?? 0} icon="🧑‍🎓" hint={`${studentsCount?.active ?? 0} شغّال`} />
-            <StatCard label="المعلمون" value={teachersCount?.total ?? 0} icon="🧑‍🏫" hint={`${teachersCount?.active ?? 0} شغّال`} />
-            <StatCard label="باقات الشهر" value={monthPackages.length} icon="📦" tone="neutral" />
-            <StatCard label="إجمالي أسعار الباقات" value={egp(monthRevenue, { compact: true })} icon="💰" tone="gold" hint="الأسعار المكتوبة بس" />
-          </div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card title="حصص النهاردة" hint="اللي لسه محتاج تسجيل أو مشاركة.">
+          {next.length === 0 ? (
+            <EmptyState title="مفيش حصص مستنية النهاردة" icon="🌿" />
+          ) : (
+            <div className="space-y-2">
+              {next.map((s) => (
+                <Link key={s.id} href={`/sessions/${s.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 hover:bg-paper-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-brand">{s.studentName ?? "—"}</p>
+                    <p className="text-xs text-ink-3"><span className="num">{timeLabel(s.startTime)}</span> · {s.teacherName ?? "—"}</p>
+                  </div>
+                  <Badge tone={s.status === "done" ? "warn" : "brand"}>{SESSION_STATUS_LABEL[s.status] ?? s.status}</Badge>
+                </Link>
+              ))}
+            </div>
+          )}
+        </Card>
 
-          <Card
-            title="حصص النهاردة"
-            hint="الحصة ما بتتحسبش من الباقة ولا في أجر المعلم غير بعد «شارك على واتساب» — القاعدة دي هتشتغل في المرحلة 3."
-          >
-            {todaySessions.length === 0 ? (
-              <EmptyState title="مفيش حصص مسجلة النهاردة" hint="الحصص بتتسجل من المنصة — لسه مرحلة 3 هتفتح شاشة المعلم." icon="📅" />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>الميعاد</th>
-                      <th>الطالب</th>
-                      <th>المعلم</th>
-                      <th>المدة</th>
-                      <th>الحالة</th>
-                      <th>محتسبة؟</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {todaySessions.map((s) => (
-                      <tr key={s.id}>
-                        <td className="num font-bold">{timeLabel(s.startTime)}</td>
-                        <td>{s.studentName ?? "—"}</td>
-                        <td>{s.teacherName ?? "—"}</td>
-                        <td className="num">{s.minutes} د</td>
-                        <td>
-                          {s.status === "done" ? (
-                            <Badge tone="ok">تمت</Badge>
-                          ) : s.status === "excused_absent" ? (
-                            <Badge tone="neutral">غياب بعذر</Badge>
-                          ) : s.status === "absent" ? (
-                            <Badge tone="danger">غياب بدون عذر</Badge>
-                          ) : s.status === "postponed" ? (
-                            <Badge tone="warn">مؤجّلة</Badge>
-                          ) : (
-                            <Badge tone="brand">مجدولة</Badge>
-                          )}
-                        </td>
-                        <td>{s.countedAt ? <Badge tone="ok">أيه</Badge> : <Badge tone="warn">لأ</Badge>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
+        <Card title="مين يدفع دلوقتي" hint="الباقات اللي خلصت ولسه مش مدفوعة، أو باقة شهر فات مش مدفوعة.">
+          {dueTop.length === 0 ? (
+            <EmptyState title="مفيش حد عليه دفع" icon="✅" />
+          ) : (
+            <div className="space-y-2">
+              {dueTop.map((s) => (
+                <Link key={s.id} href={`/students/${s.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-danger/25 bg-danger-soft/40 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-brand">{s.name}</p>
+                    <p className="text-xs text-ink-3">{s.teacherName} · {s.dueReason}</p>
+                  </div>
+                  <Badge tone="danger">{s.totalPrice - s.totalPaid > 0 ? `${Math.round(s.totalPrice - s.totalPaid)} ج.م` : "مستحق"}</Badge>
+                </Link>
+              ))}
+              {due.length > dueTop.length ? (
+                <Link href="/due" className="block pt-2 text-center text-sm font-bold text-brand">
+                  شوف الكل ({due.length}) ←
+                </Link>
+              ) : null}
+            </div>
+          )}
+        </Card>
+      </div>
 
-          {latePackages.length > 0 ? (
-            <Card title="مين المفروض يدفع" hint="باقات الشهر الحالي اللي حالتها متأخر — من غير ما تدور في الجداول.">
-              <ul className="divide-y divide-line">
-                {latePackages.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-3 py-3">
-                    <span className="font-bold">{p.studentName ?? "—"}</span>
-                    <Badge tone="danger">متأخر · {p.sessionsCount} حصة</Badge>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ) : null}
+      <Card title="اختصارات">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            { href: "/sessions", label: "الحصص", icon: "📅" },
+            { href: "/students", label: "الطلاب", icon: "🧑‍🎓" },
+            { href: "/teachers", label: "المعلمون", icon: "🧑‍🏫" },
+            { href: "/log", label: "سجل الحركات", icon: "📜" },
+          ].map((l) => (
+            <Link key={l.href} href={l.href} className="flex items-center gap-2 rounded-2xl bg-paper-2 px-4 py-3 text-sm font-bold text-brand">
+              <span aria-hidden>{l.icon}</span>
+              {l.label}
+            </Link>
+          ))}
         </div>
-      )}
+      </Card>
     </div>
   );
 }

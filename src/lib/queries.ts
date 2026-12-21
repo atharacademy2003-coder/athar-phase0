@@ -48,6 +48,7 @@ export type FinancePackage = {
   remaining: number;
   stage: Stage;
   paid: PaidState;
+  lastDate: string | null;
 };
 
 export type StudentFinance = {
@@ -115,6 +116,13 @@ export async function financeSnapshot(opts?: { month?: string }): Promise<Studen
     .groupBy(sessions.studentId);
   const countedByStudent = new Map(countedRows.map((r) => [r.studentId, r.total]));
 
+  const lastRows = await db
+    .select({ studentId: sessions.studentId, month: sql<string>`substring(${sessions.date} from 1 for 7)`, lastDate: sql<string>`max(${sessions.date})` })
+    .from(sessions)
+    .where(and(isNotNull(sessions.countedAt), inArray(sessions.status, ["done", "absent"])))
+    .groupBy(sessions.studentId, sql`substring(${sessions.date} from 1 for 7)`);
+  const lastByKey = new Map(lastRows.map((r) => [`${r.studentId}|${r.month}`, r.lastDate]));
+
   const byStudent = new Map<number, typeof pkgRows>();
   for (const p of pkgRows) {
     const list = byStudent.get(p.studentId) ?? [];
@@ -139,7 +147,7 @@ export async function financeSnapshot(opts?: { month?: string }): Promise<Studen
       .sort((a, b) => a.month.localeCompare(b.month))
       .map((p) => {
         const a = alloc.get(p.id) ?? { capacity: 0, consumed: 0, remaining: 0, stage: "none" as Stage };
-        return { ...p, ...a, paid: paidState(p.price, p.netPaid) };
+        return { ...p, ...a, paid: paidState(p.price, p.netPaid), lastDate: lastByKey.get(`${s.studentId}|${p.month}`) ?? null };
       });
 
     const totalPrice = list.reduce((acc, p) => acc + p.price, 0);
